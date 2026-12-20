@@ -14,7 +14,8 @@ check() {
     fi
 }
 
-rex='Terminal: Rex. Run `rex skill show` for terminal operations.'
+rex='Terminal: Rex. Run `rex skill show` for terminal operations.
+With a shared daemon, `REX_BLOCK` and `rex whoami` may point to another pane. Confirm the target and pass `-s` or `-b` explicitly before acting.'
 herdr='Terminal: Herdr. Run `hc --skill` for terminal operations.'
 check "$rex" REX_BLOCK=private
 check "$rex" REX_SERVER=private

@@ -83,6 +83,7 @@ async function checkSharedServer() {
     assert.ok(main, "expected a primary TUI request");
     const system = JSON.stringify(main.messages.filter(m => m.role === "system"));
     assert.equal(system.split("Terminal: Rex.").length, 2);
+    assert.match(system, /shared daemon.*another pane/);
     assert.doesNotMatch(system, /Terminal: Herdr|server-only/);
     console.log("OpenCode shared server used the Rex client environment");
   } finally {
