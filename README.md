@@ -39,7 +39,7 @@ Terminal Context detects your terminal at the start of each session. In Rex, for
 
 ```text
 Terminal: Rex. Run `rex skill show` for terminal operations.
-With a shared daemon, `REX_BLOCK` and `rex whoami` may point to another pane. Confirm the target and pass `-s` or `-b` explicitly before acting.
+With a shared daemon, `REX_BLOCK` and `rex whoami` may point to another pane. Confirm the target session (-s) or block (-b) before acting.
 ```
 
 In Herdr, it points the agent to `hc --skill` instead. The hook also recognizes kitty, reports tmux separately and uses `TERM_PROGRAM` for other terminals.
