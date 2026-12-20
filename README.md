@@ -1,32 +1,76 @@
 # agent-hooks
 
-Share session-start instructions across Claude Code, Codex CLI, OpenCode v2 and Pi on Linux. The included hook identifies the terminal and reports tmux independently. It never prints terminal IDs or server addresses. OpenCode's TUI reports the terminal program and presence of terminal signals per session. The shared server reports an unknown terminal until a client identifies itself. For a noninteractive invocation with a private server, use `opencode run --standalone`. Confirm the target before operating on a specific pane.
+**Give Claude Code, Codex CLI, OpenCode and Pi the same startup instructions, wherever you open them.**
+
+If you switch between Rex and Herdr, “open a new tab” means something different in each session. A hardcoded rule in `AGENTS.md` can send your agent to the wrong terminal.
+
+The included hook identifies the terminal when a session starts and tells the agent where to find its commands.
+
+| Where you start the session | What the agent receives |
+| --- | --- |
+| Rex | Terminal: Rex. Run `rex skill show` for terminal operations. |
+| Herdr | Terminal: Herdr. Run `hc --skill` for terminal operations. |
+| Ghostty | Terminal: ghostty |
+| Rex with tmux | The Rex instruction plus `Multiplexer: tmux.` |
+
+You can also [add your own hooks](#add-your-own-hook). Write a script once and every connected client picks it up in new sessions.
 
 ## Install
 
-Keep this checkout in place. Installation requires a POSIX shell, GNU coreutils and jq.
+You'll need Linux, Git, a POSIX shell, GNU coreutils and `jq`. On Debian or Ubuntu, run `sudo apt install git coreutils jq` if needed.
 
 ```sh
+git clone https://github.com/minipai/agent-hooks.git
+cd agent-hooks
 ./install.sh
-agent-hooks run session-start
 ```
 
-The installer detects clients on PATH and links the runner at `~/.local/bin/agent-hooks`. Claude Code and Codex get a command appended to their user SessionStart arrays. OpenCode and Pi load symlinked adapters that append the result to the system prompt. Existing hooks and plugins such as agentanima stay registered.
+Run the installer as your usual user. It detects `claude`, `codex`, `opencode` (v2) and `pi` on your `PATH` and adds the hook alongside your existing hooks and plugins. **Keep the checkout in place** because the installer links directly to it.
 
-Review the new command with `/hooks` in Codex. Start a fresh session in each client. Restart a running plugin host after adapter changes. No terminal skills are installed. If Rex already supplies its own session hook, both can provide terminal context.
+- **Codex** — Open `/hooks` and approve the new `agent-hooks run session-start` command.
+- **OpenCode and Pi** — Restart the client if it was already running.
+- **All clients** — Start a fresh session.
 
-Use `git pull` to update the checkout. Review changes before running them since executable hooks run with your user permissions. Run `./install.sh` again after installing another client. Run `./uninstall.sh` before moving or deleting the checkout to remove the registrations and links.
+## Check the result
 
-## Add a hook
-
-Place an executable in `hooks/session-start/`. The runner executes files in shell glob order with empty stdin. Print plain text for the model to stdout and diagnostics to stderr. A failed hook's stdout is discarded and the next hook runs. Keep the whole sequence within five seconds.
-
-## Test
+Preview the instructions from your current shell.
 
 ```sh
-tests/runner.sh
-tests/install.sh
-node tests/adapters.mjs
+~/.local/bin/agent-hooks run session-start
 ```
 
-The adapter test requires all four clients, Node and util-linux `script`. It uses a temporary home and a loopback mock provider. It checks the outbound prompt for Claude Code and Codex, and streams a fixture response to OpenCode and Pi. The isolated Codex invocation skips hook trust only for this test.
+Then ask the agent in a new session, *“Which terminal does your startup context identify? Answer from context only.”*
+
+The hook identifies the terminal type without sharing pane IDs or server addresses. If OpenCode's shared server can't identify the client, it reports `unknown` to avoid guessing. For noninteractive use, try `opencode run --standalone "your prompt"`.
+
+## Add your own hook
+
+Want every agent to know which Git branch you're on? Run this from the checkout to add a script that reports the branch in the runner's working directory.
+
+```sh
+cat > hooks/session-start/git-branch.sh <<'HOOK'
+#!/bin/sh
+branch=$(git branch --show-current 2>/dev/null) || exit 0
+if [ -n "$branch" ]; then
+    printf 'Git branch: %s\n' "$branch"
+fi
+HOOK
+chmod +x hooks/session-start/git-branch.sh
+./bin/agent-hooks run session-start
+```
+
+The next session picks it up automatically. On a shared server, the runner's working directory can differ from your project directory.
+
+Each executable in [hooks/session-start](hooks/session-start) runs in filename order. Print instructions to stdout and diagnostics to stderr. Keep secrets out of stdout and the whole sequence under five seconds.
+
+## Update or uninstall
+
+Run these commands from the checkout.
+
+| Task | Command |
+| --- | --- |
+| Update hooks | `git pull --ff-only` |
+| Connect a newly installed client | `./install.sh` |
+| Remove this project's registrations and links | `./uninstall.sh` |
+
+Review updates before running new scripts. Uninstall before moving or deleting the checkout.
