@@ -1,0 +1,7 @@
+{
+  "name": "agent-hooks",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": { ".": "./server.js", "./server": "./server.js", "./tui": "./tui.js" },
+  "peerDependencies": { "@opencode/plugin": "^2.2.0" }
+}

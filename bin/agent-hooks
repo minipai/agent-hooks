@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 2 ] || [ "$1" != run ] || [ "$2" != session-start ]; then
+    echo "Usage: agent-hooks run session-start" >&2
+    exit 2
+fi
+
+script=$(realpath "$0")
+root=${script%/bin/agent-hooks}
+for hook in "$root/hooks/$2/"*; do
+    [ -f "$hook" ] && [ -x "$hook" ] || continue
+    if output=$("$hook" </dev/null); then
+        [ -z "$output" ] || printf '%s\n' "$output"
+    else
+        printf 'agent-hooks: %s exited with status %s\n' "${hook##*/}" "$?" >&2
+    fi
+done
