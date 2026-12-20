@@ -40,13 +40,17 @@ link() {
         if [ "$mode" = remove ]; then unlink "$2"; fi
     elif [ "$mode" = install ]; then
         mkdir -p "$(dirname "$2")"
-        ln -sT "$1" "$2"
+        if [ -e "$2" ] || [ -L "$2" ]; then
+            echo "Cannot install over existing path: $2" >&2
+            exit 1
+        fi
+        ln -s "$1" "$2"
     fi
 }
 
 register() {
     file=$1
-    if [ -L "$file" ]; then file=$(realpath -e "$file"); fi
+    if [ -L "$file" ]; then file=$(realpath "$file"); fi
     if [ ! -f "$file" ]; then
         [ "$mode" = install ] || return 0
         mkdir -p "$(dirname "$file")"
@@ -74,7 +78,11 @@ register() {
         trap - EXIT
         return
     fi
-    chmod --reference="$file" "$tmp"
+    case $(uname -s) in
+        Darwin) permissions=$(stat -f %Lp "$file") ;;
+        Linux) permissions=$(stat -c %a "$file") ;;
+    esac
+    chmod "$permissions" "$tmp"
     mv "$tmp" "$file"
     trap - EXIT
     printf '%s %s\n' "$mode" "$file"

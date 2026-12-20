@@ -1,9 +1,10 @@
 // Run native clients against a loopback-only streaming provider.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +30,7 @@ try {
     "-c", `model_providers.fixture={name="fixture",base_url="${endpoint}",wire_api="responses"}`, "Hello"]);
   await check("opencode", ["run", "--standalone", "--model", "fixture/test", "Hello"]);
   await checkSharedServer();
-  await check("pi", ["--offline", "--no-session", "--no-mcp", "--model", "fixture/test", "-p", "Hello"]);
+  await check("pi", ["--offline", "--no-session", "--model", "fixture/test", "-p", "Hello"]);
 } finally {
   server.close();
   await rm(home, { recursive: true, force: true });
@@ -51,25 +52,31 @@ async function check(command, args, extraEnv) {
 }
 
 async function checkSharedServer() {
-  const service = action => promisify(execFile)("opencode", ["service", action], {
-    cwd: home, env: { ...env, HC_TERMINAL_ID: "server-only" }, timeout: 15000,
+  // Run an isolated server without changing the user's background service.
+  const service = spawn("opencode", ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
+    cwd: home, env: { ...env, HC_TERMINAL_ID: "server-only", OPENCODE_SERVER_PASSWORD: "fixture" },
+    timeout: 20000,
   });
-  await service("start");
   try {
+    const lines = createInterface({ input: service.stdout });
+    const [line] = await once(lines, "line", { signal: AbortSignal.timeout(10000) });
+    const [url] = line.match(/http:\/\/127\.0\.0\.1:\d+/);
     requests.length = 0;
     const project = join(home, "Dev");
     await mkdir(project);
     // Give the real TUI a pseudo-terminal. End it after the mock response.
-    const tui = promisify(execFile)("script", [
-      "-qefc", "stty cols 120 rows 36; timeout --foreground -k 1 4 opencode --prompt Hello", "/dev/null",
+    const command = `stty cols 120 rows 36; exec opencode --server ${url} --prompt Hello`;
+    const tui = promisify(execFile)("python3", [
+      "-c", "import pty, sys; pty.spawn(sys.argv[1:])", "/bin/sh", "-c", command,
     ], {
       cwd: project, timeout: 10000,
-      env: { ...env, TERM: "xterm-256color", TERM_PROGRAM: "rex", SHELL: "/bin/sh", LANG: "C.UTF-8" },
+      env: { ...env, OPENCODE_SERVER_PASSWORD: "fixture", TERM: "xterm-256color", TERM_PROGRAM: "rex", SHELL: "/bin/sh", LANG: "en_US.UTF-8" },
     });
+    const stop = setTimeout(() => tui.child.stdin.write("\x03\x03"), 4000);
     try {
       await tui;
-    } catch (error) {
-      if (error.code !== 124) throw error;
+    } finally {
+      clearTimeout(stop);
     }
     const main = requests.map(JSON.parse).find(({ messages }) =>
       messages.some(m => m.role === "user" && m.content === "Hello"));
@@ -79,7 +86,8 @@ async function checkSharedServer() {
     assert.doesNotMatch(system, /Terminal: Herdr|server-only/);
     console.log("OpenCode shared server used the Rex client environment");
   } finally {
-    await service("stop");
+    service.kill();
+    if (service.exitCode === null && !service.signalCode) await once(service, "exit");
   }
 }
 

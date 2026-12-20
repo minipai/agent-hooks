@@ -8,7 +8,7 @@ agent-hooks handles those integrations for you. Keep your session-start hooks in
 
 ## Installation
 
-On Linux, you'll need Git, a POSIX shell, GNU coreutils and `jq`.
+On macOS or Linux, you'll need Git, a POSIX shell, `realpath` and `jq`.
 
 ```sh
 git clone https://github.com/minipai/agent-hooks.git

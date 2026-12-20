@@ -5,9 +5,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/Art's home"
 unset CLAUDE_CONFIG_DIR CODEX_HOME XDG_CONFIG_HOME OPENCODE_CONFIG_DIR PI_CODING_AGENT_DIR
-export PATH="$tmp/bin:/usr/bin:/bin"
+export PATH="$tmp/bin:$PATH"
 mkdir -p "$tmp/bin" "$HOME/.claude" "$HOME/.codex"
-for app in claude codex opencode pi; do ln -s /bin/true "$tmp/bin/$app"; done
+for app in claude codex opencode pi; do ln -s /usr/bin/true "$tmp/bin/$app"; done
 claude=$HOME/.claude/settings.json
 codex=$HOME/.codex/hooks.json
 plugin=$HOME/.config/opencode/plugins/agent-hooks
@@ -34,3 +34,7 @@ jq -S . "$claude" "$codex" | cmp "$tmp/before" -
 echo 'invalid' > "$claude"
 if ./install.sh 2>/dev/null; then exit 1; fi
 grep -qx invalid "$claude"
+mkdir "$plugin"
+echo '{}' > "$claude"
+if ./install.sh >/dev/null 2>&1; then exit 1; fi
+test ! -L "$plugin/opencode"
