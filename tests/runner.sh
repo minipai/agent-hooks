@@ -3,11 +3,23 @@ set -eu
 
 cd "$(dirname "$0")/.."
 runner=$PWD/bin/agent-hooks
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+case $(uname -s) in
+    Darwin) host="Host: macOS, $(uname -m)" ;;
+    Linux)
+        host="Host: Linux, $(uname -m)"
+        if [ -r /etc/os-release ]; then
+            host="Host: Linux ($(. /etc/os-release; echo "$NAME")), $(uname -m)"
+        fi
+        ;;
+esac
 
 check() {
-    expected=$1
+    expected="${host:+$host
+}$1"
     shift
-    actual=$(env -i PATH="$PATH" "$@" "$runner" run session-start)
+    actual=$(env -i PATH="$PATH" HOME="$tmp/home" "$@" "$runner" run session-start)
     if [ "$actual" != "$expected" ]; then
         printf 'Expected <%s>, got <%s>\n' "$expected" "$actual" >&2
         exit 1
@@ -35,8 +47,15 @@ for term in iTerm.app Apple_Terminal ghostty WezTerm vscode; do
     check "Terminal: $term" TERM_PROGRAM="$term"
 done
 
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/home/.config/agent-hooks" "$tmp/custom dir/agent-hooks"
+echo 'Use the local display.' > "$tmp/home/.config/agent-hooks/host.md"
+echo 'Use the remote display.' > "$tmp/custom dir/agent-hooks/host.md"
+check "Use the local display.
+$rex" TERM_PROGRAM=rex
+check "Use the remote display.
+$rex" XDG_CONFIG_HOME="$tmp/custom dir" TERM_PROGRAM=rex
+
+host=
 repo="$tmp/test repo"
 hooks="$repo/hooks/session-start"
 mkdir -p "$repo/bin" "$hooks"

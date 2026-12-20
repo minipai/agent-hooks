@@ -44,7 +44,15 @@ With a shared daemon, `REX_BLOCK` and `rex whoami` may point to another pane. Co
 
 In Herdr, it points the agent to `hc --skill` instead. The hook also recognizes kitty, reports tmux separately and uses `TERM_PROGRAM` for other terminals.
 
-Preview what the hook detects in your current shell.
+### Host Context
+
+An agent running on a remote Linux machine may need to serve a preview over the network. On your Mac, a local URL may be enough. Keep those instructions on each machine so you can share the same `AGENTS.md`.
+
+By default, the hook reports the OS and CPU architecture, for example `Host: macOS, arm64` or `Host: Linux (Ubuntu), x86_64`. It leaves out hostnames, usernames and IP addresses.
+
+To add machine-specific instructions, create `~/.config/agent-hooks/host.md` (or `$XDG_CONFIG_HOME/agent-hooks/host.md`). The file stays outside the checkout. **Its contents are sent to the model**, so keep credentials out of it.
+
+Preview both hooks in your current shell.
 
 ```sh
 ~/.local/bin/agent-hooks run session-start

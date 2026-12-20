@@ -12,6 +12,7 @@ import { promisify } from "node:util";
 
 const home = await mkdtemp(join(tmpdir(), "agent hooks "));
 const env = { HOME: home, PATH: process.env.PATH, TERM_PROGRAM: "fixture-terminal" };
+const hostMarker = "synthetic-host-7f3c9d2e";
 const requests = [];
 const server = createServer(reply);
 try {
@@ -46,8 +47,10 @@ async function check(command, args, extraEnv) {
     // For Claude and Codex the fixture stops at the outbound request.
     if (error.code !== 1 || !requests.length || !["claude", "codex"].includes(command)) throw error;
   }
-  assert.ok(requests.some(body => body.split("fixture-terminal").length === 2),
-    `${command} should include terminal context once`);
+  const request = requests.find(body => body.split("fixture-terminal").length === 2);
+  assert.ok(request, `${command} should include terminal context once`);
+  assert.equal(request.split(hostMarker).length, 2, `${command} should include host context once`);
+  assert.equal(request.split("Host:").length, 2, `${command} should include a Host: line once`);
   console.log(`${command} injected session context`);
 }
 
@@ -96,6 +99,8 @@ async function installFixtures(endpoint) {
   await promisify(execFile)(fileURLToPath(new URL("../install.sh", import.meta.url)), [], { env });
   const config = join(home, ".config/opencode");
   const pi = join(home, ".pi/agent");
+  await mkdir(join(home, ".config/agent-hooks"), { recursive: true });
+  await writeFile(join(home, ".config/agent-hooks/host.md"), `${hostMarker}\n`);
   await writeFile(join(config, "opencode.json"), JSON.stringify({
     update: "disable", model: "fixture/test",
     providers: { fixture: {
